@@ -16,6 +16,7 @@ class UserModel(BaseModel):
                 username VARCHAR(50) NOT NULL UNIQUE,
                 password_hash VARCHAR(255) NOT NULL,
                 salt VARCHAR(64) NOT NULL,
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
                 CONSTRAINT chk_username_length CHECK (LENGTH(username) >= 3)
             )
         """

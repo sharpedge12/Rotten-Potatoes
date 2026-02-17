@@ -1,48 +1,113 @@
+"""
+Rotten Potatoes - Movie Review CLI Application
+"""
+
+import os
+import sys
+
+# Add src to Python path
+sys.path.append(os.path.join(os.path.dirname(__file__), "src"))
+
+from src.auth.user_auth import UserAuth
+from src.cli.review_cli import ReviewCLI
+from src.cli.subscription_cli import SubscriptionCLI
+from src.models import initialize_all_models
+
 APP_NAME = "Rotten Potatoes"
 APP_VERSION = "0.0.1"
-from src.api.routes.auth_routes import UserAuth
-
-# TODO
-# --list = list all media
-# --review = all review for a media id
-# --bulk-review = add multiple reviews
-# --search = search a title
-# --top-rated = get top rated shows
-# --recommend = get recommendations (idk based on what)
 
 
 def main():
     """Main entry point for the program"""
     print(f"Welcome to {APP_NAME} v{APP_VERSION}")
     print("-" * 40)
-    auth = UserAuth("data/my_app.db")
-    success, message = auth.create_user("john_doe", "secure123")
-    print(f"Create user: {message}")
 
-    # Sign in
-    success, message = auth.sign_in("john_doe", "secure123")
-    print(f"Sign in: {message}")
+    # Initialize database
+    if not initialize_all_models("data/my_app.db"):
+        print("❌ Database initialization failed!")
+        return
 
-    # Get user data
-    user_data = auth.get_user_by_username("john_doe")
-    if user_data:
-        print(f"User ID: {user_data['user_id']}, Username: {user_data['username']}")
+    # Initialize authentication and review CLI
+    auth_cli = UserAuth("data/my_app.db")
+    review_cli = ReviewCLI("data/my_app.db")
+    subscription_cli = SubscriptionCLI("data/my_app.db")
+    current_user = None
 
-    # Authenticate and get user in one call
-    success, message, user_data = auth.authenticate_and_get_user(
-        "john_doe", "secure123"
-    )
-    if success:
-        print(f"Authenticated user: {user_data}")
+    # Main application loop
+    while True:
+        user_id = current_user["user_id"] if current_user else None
 
-    # Change password
-    success, message = auth.change_password("john_doe", "secure123", "newsecure456")
-    print(f"Password change: {message}")
+        print("\n" + "=" * 60)
+        print("MAIN MENU")
+        print("=" * 60)
+        print("Review Management:")
+        print("  1. Create account")
+        print("  2. Sign in")
+        print("  3. View profile")
+        print("  4. Show my reviews")
+        print("  5. Add review")
+        print("  6. Update review")
+        print("  7. Delete review")
+        print("  8. Add bulk reviews")
+        print("  9. Review statistics")
+        print()
+        print("Other:")
+        print(" 10. Browse media")
+        print(" 11. Logout")
+        print(" 12. Exit")
+        print()
+        print("Subscription Management:")  # Add this section
+        print("  13. Manage subscriptions")
+        print()
+        choice = input("\nEnter your choice (1-12): ").strip()
+        # Review Management
+        if choice == "1":
+            username = input("Enter your username: ").strip()
+            password = input("Enter your password: ").strip()
+            auth_cli.create_user(username, password)
+        elif choice == "2":
+            username = input("Enter your username: ").strip()
+            password = input("Enter your password: ").strip()
 
-    # Check user count
-    count = auth.get_user_count()
-    print(f"Total users: {count}")
+            success, message, current_user = auth_cli.authenticate_and_get_user(
+                username, password
+            )
+            if not success:
+                print(f"❌ {message}")
+            else:
+                print(f"✅ Welcome back, {username}!")
+
+        elif choice == "3" and user_id:
+            print(f"👤 User Profile for {current_user['username']}")
+            print(f"User ID: {current_user['user_id']}")
+        elif choice == "4" and user_id:
+            review_cli.show_reviews(user_id)
+        elif choice == "5" and user_id:
+            review_cli.add_review(user_id)
+        elif choice == "6" and user_id:
+            review_cli.update_review(user_id)
+        elif choice == "7" and user_id:
+            review_cli.delete_review(user_id)
+        elif choice == "8" and user_id:
+            review_cli.add_bulk_reviews(user_id)
+        elif choice == "9" and user_id:
+            review_cli.show_review_stats(user_id)
+
+        # Other
+        elif choice == "10":
+            print("🎬 Media browsing feature coming soon...")
+        elif choice == "11":
+            current_user = None
+            print("✅ You have been logged out.")
+        elif choice == "12":
+            print("Goodbye!")
+            break
+        elif choice == "13" and user_id:
+            subscription_cli.show_menu(user_id)
+        else:
+            print("Invalid choice. Please try again.")
 
 
 if __name__ == "__main__":
     main()
+

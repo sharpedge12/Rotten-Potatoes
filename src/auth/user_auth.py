@@ -7,7 +7,7 @@ import hashlib
 import uuid
 from typing import Dict, Optional, Tuple
 
-from ...models.user import UserModel
+from models.user import UserModel
 
 
 class UserAuth:
