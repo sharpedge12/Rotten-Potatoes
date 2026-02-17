@@ -46,59 +46,7 @@ class ReviewCLI:
             print(f"   Review ID: {review['review_id']}")
             print()
 
-    def add_review(self, user_id: int):
-        """Add a new review"""
-        print("\n" + "=" * 50)
-        print("ADD NEW REVIEW")
-        print("=" * 50)
-
-        # First, let user select media
-        media_id = self._select_media()
-        if not media_id:
-            return
-
-        # Check if user already reviewed this media
-        existing_reviews = self.review_model.get_reviews_by_user(user_id)
-        if any(r["media_id"] == media_id for r in existing_reviews):
-            print(
-                "❌ You have already reviewed this media. Use 'Update Review' instead."
-            )
-            return
-
-        # Get rating
-        while True:
-            try:
-                rating = int(input("Rating (1-5 stars): ").strip())
-                if 1 <= rating <= 5:
-                    break
-                else:
-                    print("Rating must be between 1 and 5.")
-            except ValueError:
-                print("Please enter a valid number.")
-
-        # Get review text
-        print("\nEnter your review (press Enter twice to finish):")
-        review_lines = []
-        empty_lines = 0
-
-        while empty_lines < 2:
-            line = input()
-            if line.strip() == "":
-                empty_lines += 1
-            else:
-                empty_lines = 0
-            review_lines.append(line)
-
-        # Remove trailing empty lines
-        while review_lines and review_lines[-1].strip() == "":
-            review_lines.pop()
-
-        review_text = "\n".join(review_lines).strip()
-
-        if not review_text:
-            print("❌ Review text cannot be empty.")
-            return
-
+    def add_review(self, user_id: int, media_id: int, rating: int, review_text: str):
         # Create review
         success, message, review_id = self.review_model.create_review(
             user_id, media_id, rating, review_text
@@ -107,7 +55,7 @@ class ReviewCLI:
         if success:
             print(f"✅ {message}")
             print(f"Review ID: {review_id}")
-            # self.notify_model.create_review_notification(media_id, review_id, user_id)
+            self.notify_model.create_review_notification(media_id, review_id, user_id)
         else:
             print(f"❌ {message}")
 
@@ -293,27 +241,9 @@ class ReviewCLI:
         else:
             print(f"❌ {message}")
 
-    def add_bulk_reviews(self, user_id: int):
-        """Add multiple reviews from file or manual input"""
-        print("\n" + "=" * 50)
-        print("BULK ADD REVIEWS")
-        print("=" * 50)
-
-        print("Choose input method:")
-        print("1. Manual input (enter multiple reviews)")
-        print("2. Import from JSON file")
-        print("3. Cancel")
-
-        choice = input("Choose option (1-4): ").strip()
-
-        if choice == "1":
-            self._bulk_manual_input(user_id)
-        elif choice == "2":
-            self._bulk_from_csv(user_id)
-        elif choice == "3":
-            print("Cancelled.")
-        else:
-            print("❌ Invalid choice.")
+    def add_bulk_reviews(self, user_id: int, file_name: Optional[str] = None):
+        """Add multiple reviews at once"""
+        self._bulk_from_csv(user_id, file_name)
 
     def _bulk_manual_input(self, user_id: int):
         """Manual bulk review input"""
@@ -376,9 +306,8 @@ class ReviewCLI:
         # Create bulk reviews
         self._process_bulk_reviews(reviews_data)
 
-    def _bulk_from_csv(self, user_id: int):
+    def _bulk_from_csv(self, user_id: int, filename: str):
         """Import reviews from CSV file with update handling"""
-        filename = input("Enter CSV filename: ").strip()
 
         try:
             reviews_data = []
@@ -402,30 +331,7 @@ class ReviewCLI:
                     else:
                         print(f"⚠️  Skipping row with missing fields: {row}")
 
-            if reviews_data:
-                # Ask user what to do with duplicates
-                print(f"\nFound {len(reviews_data)} reviews to import.")
-                print("How should duplicate reviews (same media) be handled?")
-                print("1. Skip duplicates (keep existing reviews)")
-                print("2. Update existing reviews with new data")
-                print("3. Cancel import")
-
-                while True:
-                    choice = input("Choose option (1-3): ").strip()
-                    if choice in ["1", "2", "3"]:
-                        break
-                    print("Invalid choice. Please enter 1, 2, or 3.")
-
-                if choice == "3":
-                    print("Import cancelled.")
-                    return
-                elif choice == "1":
-                    self._process_bulk_reviews_skip_duplicates(reviews_data)
-                elif choice == "2":
-                    self._process_bulk_reviews_with_updates(reviews_data)
-            else:
-                print("❌ No valid reviews found in file.")
-
+            self._process_bulk_reviews_with_updates(reviews_data)
         except FileNotFoundError:
             print(f"❌ File '{filename}' not found.")
         except Exception as e:

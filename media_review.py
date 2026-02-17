@@ -2,112 +2,124 @@
 Rotten Potatoes - Movie Review CLI Application
 """
 
+import argparse
 import os
 import sys
+
+from src.cli.review_cli import ReviewCLI
+from src.models.media import MediaModel
+from src.models.notify import Notify
 
 # Add src to Python path
 sys.path.append(os.path.join(os.path.dirname(__file__), "src"))
 
-from src.auth.user_auth import UserAuth
-from src.cli.review_cli import ReviewCLI
-from src.cli.subscription_cli import SubscriptionCLI
-from src.models import initialize_all_models
 
 APP_NAME = "Rotten Potatoes"
 APP_VERSION = "0.0.1"
 
 
-def main():
-    """Main entry point for the program"""
-    print(f"Welcome to {APP_NAME} v{APP_VERSION}")
-    print("-" * 40)
+def view_all_media(limit: int = 20):
+    media_model = MediaModel("data/my_app.db")
 
-    # Initialize database
-    if not initialize_all_models("data/my_app.db"):
-        print("❌ Database initialization failed!")
+    media_list = media_model.get_all_media(limit)
+
+    if not media_list:
+        print("No media found.")
+        return None
+
+    print(f"\nAvailable media (showing first {limit}):")
+    for i, media in enumerate(media_list, 1):
+        print(
+            f"{i}. {media['media_name']} ({media['media_type']}) - {media.get('release_year', 'N/A')}"
+        )
+
+
+def add_review(user_id: int, media_id: int, rating: int, comment: str):
+    review_cli = ReviewCLI("data/my_app.db")
+    review_cli.add_review(user_id, media_id, rating, comment)
+
+
+def bulk_review(user_id: int, file_name: str):
+    review_cli = ReviewCLI("data/my_app.db")
+    review_cli.add_bulk_reviews(user_id, file_name)
+
+
+def get_notifications(user_id: int, media_id: int):
+    notify_model = Notify("data/my_app.db")
+    notifications = notify_model.get_notification_by_user_and_media(user_id, media_id)
+    if not notifications:
+        print("No notifications found.")
         return
 
-    # Initialize authentication and review CLI
-    auth_cli = UserAuth("data/my_app.db")
-    review_cli = ReviewCLI("data/my_app.db")
-    subscription_cli = SubscriptionCLI("data/my_app.db")
-    current_user = None
+    print(f"\nFound {len(notifications)} notification(s):\n")
 
-    # Main application loop
-    while True:
-        user_id = current_user["user_id"] if current_user else None
-
-        print("\n" + "=" * 60)
-        print("MAIN MENU")
-        print("=" * 60)
-        print("Review Management:")
-        print("  1. Create account")
-        print("  2. Sign in")
-        print("  3. View profile")
-        print("  4. Show my reviews")
-        print("  5. Add review")
-        print("  6. Update review")
-        print("  7. Delete review")
-        print("  8. Add bulk reviews")
-        print("  9. Review statistics")
+    for i, notif in enumerate(notifications, 1):
+        status_icon = "🔵" if notif["status"] == "unread" else "⚪"
+        print(f"{i}. {status_icon} {notif['message']}")
+        print(f"   Type: {notif['notification_type']}")
+        print(f"   Created: {notif['created_on']}")
         print()
-        print("Other:")
-        print(" 10. Browse media")
-        print(" 11. Logout")
-        print(" 12. Exit")
-        print()
-        print("Subscription Management:")  # Add this section
-        print("  13. Manage subscriptions")
-        print()
-        choice = input("\nEnter your choice (1-12): ").strip()
-        # Review Management
-        if choice == "1":
-            username = input("Enter your username: ").strip()
-            password = input("Enter your password: ").strip()
-            auth_cli.create_user(username, password)
-        elif choice == "2":
-            username = input("Enter your username: ").strip()
-            password = input("Enter your password: ").strip()
 
-            success, message, current_user = auth_cli.authenticate_and_get_user(
-                username, password
-            )
-            if not success:
-                print(f"❌ {message}")
-            else:
-                print(f"✅ Welcome back, {username}!")
 
-        elif choice == "3" and user_id:
-            print(f"👤 User Profile for {current_user['username']}")
-            print(f"User ID: {current_user['user_id']}")
-        elif choice == "4" and user_id:
-            review_cli.show_reviews(user_id)
-        elif choice == "5" and user_id:
-            review_cli.add_review(user_id)
-        elif choice == "6" and user_id:
-            review_cli.update_review(user_id)
-        elif choice == "7" and user_id:
-            review_cli.delete_review(user_id)
-        elif choice == "8" and user_id:
-            review_cli.add_bulk_reviews(user_id)
-        elif choice == "9" and user_id:
-            review_cli.show_review_stats(user_id)
+def main():
+    parser = argparse.ArgumentParser(
+        description=f"{APP_NAME} - Movie Review CLI Application"
+    )
 
-        # Other
-        elif choice == "10":
-            print("🎬 Media browsing feature coming soon...")
-        elif choice == "11":
-            current_user = None
-            print("✅ You have been logged out.")
-        elif choice == "12":
-            print("Goodbye!")
-            break
-        elif choice == "13" and user_id:
-            subscription_cli.show_menu(user_id)
-        else:
-            print("Invalid choice. Please try again.")
+    parser.add_argument(
+        "--list",
+        nargs="?",
+        const=True,
+        metavar="limit",
+        default=None,
+        help="View all media (optionally specify limit)",
+    )
+
+    parser.add_argument(
+        "--review",
+        nargs=3,
+        metavar=("media_id", "rating", "comment"),
+        help="Add a review",
+    )
+    parser.add_argument(
+        "--bulk-review", metavar="file_name", help="Add multiple reviews from a file"
+    )
+    parser.add_argument("--search", metavar="title", help="Search media by title")
+    parser.add_argument("--top-rated", action="store_true", help="Get top-rated media")
+    parser.add_argument(
+        "--recommend", metavar="user_id", help="Get recommendations for a user"
+    )
+    parser.add_argument(
+        "--notification", metavar="media_id", help="Get notifications for a media item"
+    )
+
+    args = parser.parse_args()
+    user_id = 1
+    # Call the appropriate function based on the arguments
+    if args.list:
+        if args.list is True:
+            view_all_media()
+        elif args.list is not None:
+            view_all_media(int(args.list))
+    elif args.review:
+        media_id, rating, comment = args.review
+        add_review(int(user_id), int(media_id), int(rating), comment)
+    elif args.bulk_review:
+        bulk_review(user_id, args.bulk_review)
+    elif args.search:
+        # search_by_title(args.search)
+        pass
+    elif args.top_rated:
+        # get_top_rated()
+        pass
+    elif args.recommend:
+        # get_recommendations(args.recommend)
+        pass
+    elif args.notification:
+        get_notifications(user_id, args.notification)
+    else:
+        parser.print_help()
 
 
 if __name__ == "__main__":
     main()
-
