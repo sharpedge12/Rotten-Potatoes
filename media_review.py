@@ -193,12 +193,11 @@ def get_top_rated(args):
         )
 
 
-def handle_recommendations(args):
+def handle_recommendations(user_id, args):
     """Handle all recommendation-related commands"""
     rec_model = RecommendationModel("data/my_app.db")
 
     if args.recommend:
-        user_id = args.recommend
         algorithm = getattr(args, "algorithm", "SVD")
         limit = getattr(args, "limit", 10)
         media_type = getattr(args, "media_type", None)
@@ -342,7 +341,7 @@ def main():
     parser.add_argument("--top-rated", action="store_true", help="Get top-rated media")
     # recommendation-related arguments
     parser.add_argument(
-        "--recommend", metavar="user_id", help="Get recommendations for a user"
+        "--recommend", action="store_true", help="Get recommendations for a user"
     )
     parser.add_argument("--trending", action="store_true", help="Show trending media")
     # notification-related arguments
@@ -392,7 +391,7 @@ def main():
     elif args.top_rated:
         get_top_rated(args)
     elif args.recommend or args.trending:
-        handle_recommendations(args)
+        handle_recommendations(user_id, args)
     elif args.notification:
         get_notifications(user_id, args.notification)
     elif args.logout:
