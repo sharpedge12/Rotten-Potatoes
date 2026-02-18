@@ -13,7 +13,7 @@ from models.user import UserModel
 class UserAuth:
     """User authentication class with database management using UserModel"""
 
-    def __init__(self, db_path: str = "../../../data/app.db"):
+    def __init__(self, db_path: str = "../../../data/my_app.db"):
         """Initialize the authentication system with database path"""
         self.db_path = db_path
         self.user_model = UserModel(db_path)

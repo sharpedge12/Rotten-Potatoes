@@ -5,8 +5,12 @@ Rotten Potatoes - Movie Review CLI Application
 import argparse
 import os
 import sys
+import uuid
+
+from cryptography.fernet import Fernet
 
 sys.path.append(os.path.join(os.path.dirname(__file__), "src"))
+from src.auth.user_auth import UserAuth
 from src.cli.review_cli import ReviewCLI
 from src.models.media import MediaModel
 from src.models.notify import Notify
@@ -17,6 +21,85 @@ from src.util.recommendation import RecommendationModel
 
 APP_NAME = "Rotten Potatoes"
 APP_VERSION = "0.0.1"
+
+
+SESSION_FILE = os.path.expanduser("~/.mycli_session")
+HARDCODED_KEY = b"aqc-aj_uuQcZUMkCejoRhQWViTYlL-PAPdox_pvhq4k="
+
+
+def set_session(user_id):
+    f = Fernet(HARDCODED_KEY)
+    session_id = str(uuid.uuid4())
+    data = f"{user_id}:{session_id}".encode()
+    encrypted = f.encrypt(data)
+    with open(SESSION_FILE, "wb") as f_out:
+        f_out.write(encrypted)
+    print("Session set.")
+    return True, user_id
+
+
+def get_session():
+    if not os.path.exists(SESSION_FILE):
+        return None
+    f = Fernet(HARDCODED_KEY)
+    with open(SESSION_FILE, "rb") as f_in:
+        encrypted = f_in.read()
+    try:
+        decrypted = f.decrypt(encrypted).decode()
+        user_id, session_id = decrypted.split(":", 1)
+        return user_id
+    except Exception as e:
+        print("Failed to decrypt session:", e)
+        return None
+
+
+def sign_in_or_create_account():
+    print("1. Sign In")
+    print("2. Create Account")
+    print("3. Exit")
+    choice = input("Select an option: ")
+    if choice == "1":
+        username = input("Username: ")
+        password = input("Password: ")
+        auth = UserAuth("data/my_app.db")
+        success, _ = auth.sign_in(username, password)
+        if not success:
+            print("Invalid credentials.")
+            return False, None, None
+        result = auth.get_user_by_username(username)
+        user_id = None
+        if result is not None:
+            user_id = result["user_id"]
+        if success and user_id is not None:
+            succ, user_id = set_session(user_id)
+            return succ, user_id, username
+        return False, None, None
+    elif choice == "2":
+        username = input("Choose a username: ")
+        password = input("Choose a password: ")
+        auth = UserAuth("data/my_app.db")
+        success, _ = auth.create_user(username, password)
+        if not success:
+            print("Invalid credentials.")
+            return False, None, None
+        result = auth.get_user_by_username(username)
+        user_id = None
+        if result is not None:
+            user_id = result["user_id"]
+        if success and user_id is not None:
+            succ, user_id = set_session(user_id)
+            return succ, user_id, username
+        return False, None, None
+    else:
+        return False, None, None
+
+
+def logout():
+    if os.path.exists(SESSION_FILE):
+        os.remove(SESSION_FILE)
+        print("Logged out. Session file deleted.")
+    else:
+        print("No session file found. Already logged out.")
 
 
 def view_all_media(args):
@@ -274,14 +357,34 @@ def main():
         "--days", type=int, default=30, help="Days for trending calculation"
     )
 
+    parser.add_argument(
+        "--logout", action="store_true", help="Logout and clear session"
+    )
+
+    # do sign in before starting
+    user_id = get_session()
+    auth = UserAuth("data/my_app.db")
+    username = auth.get_user_by_id(user_id)["username"] if user_id else None
+    if user_id is None:
+        print("Please sign in to continue.")
+        success, user_id, username = sign_in_or_create_account()
+        if not success:
+            print("Sign in failed. Exiting.")
+            return
+
+        print(f"Welcome, {username}!")
+    else:
+        print(f"Welcome back, {username}!")
+
+    user_id = int(user_id)
+
     args = parser.parse_args()
-    user_id = 1
     # Call the appropriate function based on the arguments
     if args.list:
         view_all_media(args)
     elif args.review:
         media_id, rating, comment = args.review
-        add_review(int(user_id), int(media_id), int(rating), comment)
+        add_review(user_id, int(media_id), int(rating), comment)
     elif args.bulk_review:
         bulk_review(user_id, args.bulk_review)
     elif args.search:
@@ -292,6 +395,8 @@ def main():
         handle_recommendations(args)
     elif args.notification:
         get_notifications(user_id, args.notification)
+    elif args.logout:
+        logout()
     else:
         parser.print_help()
 
