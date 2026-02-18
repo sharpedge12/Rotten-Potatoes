@@ -116,3 +116,29 @@ class MediaModel(BaseModel):
             return cursor is not None
         except Exception:
             return False
+
+    def get_top_rated_media(self, n: int = 10) -> list:
+        """
+        Get the top n rated media items.
+
+        Args:
+            n (int): Number of top media to return.
+
+        Returns:
+            list: List of top rated media as dictionaries.
+        """
+        try:
+            cursor = self.execute_query(
+                """
+                SELECT * FROM media
+                WHERE total_reviews > 0
+                ORDER BY average_rating DESC, total_reviews DESC, media_name ASC
+                LIMIT ?
+                """,
+                (n,),
+            )
+            if cursor:
+                return [dict(row) for row in cursor.fetchall()]
+            return []
+        except Exception:
+            return []

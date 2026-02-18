@@ -490,18 +490,18 @@ class Notify(BaseModel):
         except Exception as e:
             return False, f"Error creating subscription notification: {str(e)}", 0
 
-    def get_notification_by_user_and_media(
+    def get_notifications_by_user_and_media(
         self, user_id: int, media_id: int
-    ) -> Optional[Dict]:
+    ) -> Optional[list[Dict]]:
         """
-        Get a notification by user_id and media_id
+        Get all notifications by user_id and media_id
 
         Args:
             user_id (int): User ID
             media_id (int): Media ID
 
         Returns:
-            Optional[Dict]: Notification data if found
+            Optional[list[Dict]]: List of notification data if found, else None
         """
         try:
             cursor = self.execute_query(
@@ -512,8 +512,8 @@ class Notify(BaseModel):
                 (user_id, media_id),
             )
             if cursor:
-                result = cursor.fetchone()
-                return dict(result) if result else None
+                results = cursor.fetchall()
+                return [dict(row) for row in results] if results else None
             return None
         except Exception:
             return None
